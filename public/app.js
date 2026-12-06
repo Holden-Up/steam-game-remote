@@ -63,9 +63,9 @@ function toast(msg, isError = false) {
 // ---------- game state ----------
 /** One word describing a library game right now, used for styling and labels. */
 function gameState(g) {
-  if (g.job && g.job.state === 'needs-attention') return 'attention';
-  if (g.job && g.job.state === 'confirming') return 'pending';
-  if (g.job?.action === 'uninstall' && g.install) return 'uninstalling';
+  if (g.job && (g.job.state === 'queued' || g.job.state === 'restarting')) {
+    return g.job.action === 'uninstall' ? 'uninstalling' : 'pending';
+  }
   if (g.install) return g.install.state; // installed | downloading | paused | updating | uninstalling
   if (g.job?.action === 'install') return 'pending';
   return 'not-installed';
@@ -78,7 +78,6 @@ function tagFor(g, s) {
     case 'updating': return '<span class="tag amber">Updating</span>';
     case 'uninstalling': return '<span class="tag coral">Removing</span>';
     case 'pending': return '<span class="tag amber">Starting</span>';
-    case 'attention': return '<span class="tag amber">Needs PC</span>';
     default: return '';
   }
 }
@@ -230,7 +229,7 @@ function renderDownloads() {
         p = live.progress;
         detail = `${pct(p)}, ${bytes(live.bytesDownloaded)} of ${bytes(live.bytesToDownload)}`;
       }
-      return { appid: j.appid, name: j.name, capsule: g?.capsule, state: j.state, detail, p, jobId: j.id, closable: Boolean(j.finishedAt) || j.state === 'needs-attention' };
+      return { appid: j.appid, name: j.name, capsule: g?.capsule, state: j.state, detail, p, jobId: j.id, closable: Boolean(j.finishedAt) };
     }),
     // Downloads Steam is running that weren't started here (updates, installs on the PC).
     ...busy.filter((b) => !jobIds.has(b.appid)).map((b) => ({
@@ -264,8 +263,17 @@ function renderDownloads() {
   badge.textContent = active;
 }
 
+const announced = new Set();
+let firstStatus = true;
 async function loadStatus() {
   state.status = await api('status');
+  // Say when a job ends, so a cancelled install doesn't just quietly reset.
+  for (const j of state.status.jobs) {
+    if (!j.finishedAt || announced.has(j.id)) continue;
+    announced.add(j.id);
+    if (!firstStatus) toast(`${j.name}: ${j.detail}`, j.state === 'failed');
+  }
+  firstStatus = false;
   renderDownloads();
 }
 
@@ -321,9 +329,7 @@ function sheetActions(g) {
   const s = gameState(g);
   switch (s) {
     case 'pending':
-      return busyButton(g.job?.action === 'uninstall' ? 'Sending uninstall to Steam…' : 'Sending install to Steam…');
-    case 'attention':
-      return `<p class="attention">${esc(g.job.detail)}</p>${busyButton('Waiting for the PC')}`;
+      return busyButton(g.job?.state === 'restarting' ? 'Restarting Steam…' : 'Starting install…');
     case 'downloading':
       return busyButton(`Installing ${pct(g.install.progress)}`, g.install.progress);
     case 'paused':
@@ -335,14 +341,15 @@ function sheetActions(g) {
     case 'installed':
       if (state.confirmingUninstall) {
         return `
-          <p class="confirm-text">Uninstall ${esc(g.name)}? Its files will be deleted from the PC.</p>
+          <p class="confirm-text">Uninstall ${esc(g.name)}? Its files will be deleted from the PC, and Steam restarts for a moment.</p>
           <button class="big danger" type="button" data-act="uninstall">Uninstall</button>
           <button class="big quiet" type="button" data-act="cancel">Keep it</button>`;
       }
       return `<button class="big uninstall" type="button" data-act="ask-uninstall">Uninstall</button>`;
     default:
       if (!g.owned) return `<p class="attention">This game isn’t on your account, so it can’t be installed here.</p>`;
-      return `<button class="big install" type="button" data-act="install">Install</button>`;
+      return `<button class="big install" type="button" data-act="install">Install</button>
+        <p class="hint">Steam on the PC restarts for a moment to start the download.</p>`;
   }
 }
 
