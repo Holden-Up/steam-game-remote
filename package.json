@@ -1,0 +1,9 @@
+{
+  "name": "steam-game-remote",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Install and uninstall Steam games on your PC from your phone over Tailscale.",
+  "scripts": { "start": "node server/index.js" },
+  "engines": { "node": ">=20" }
+}

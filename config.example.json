@@ -1,0 +1,6 @@
+{
+  "steamApiKey": "PASTE-YOUR-KEY-FROM-steamcommunity.com/dev/apikey",
+  "steamId64": "",
+  "port": 8787,
+  "countryCode": "US"
+}
