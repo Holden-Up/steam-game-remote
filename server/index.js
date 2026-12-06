@@ -50,7 +50,7 @@ const api = config.apiKey && config.steamId
       cacheFile: path.join(ROOT, 'data', 'cache.json'),
     })
   : null;
-const jobs = new Jobs({ installedApps });
+const jobs = new Jobs({ installedApps, steamId: config.steamId });
 
 // ---------- helpers ----------
 function send(res, status, body) {
